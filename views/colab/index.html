@@ -82,6 +82,41 @@
         </article>
       </section>
 
+      <section class="card" id="auth-card">
+        <div class="card-head">
+          <div>
+            <h2>Google Colab 登录授权</h2>
+            <p class="muted">使用 google-colab-cli 的 OAuth2 远程授权流程；授权码只保存到插件数据目录</p>
+          </div>
+          <span id="auth-pill" class="pill neutral">检测中</span>
+        </div>
+        <div class="kv-grid">
+          <div><span>当前认证方式</span><strong id="auth-mode">-</strong></div>
+          <div><span>OAuth 凭据</span><strong id="auth-login-state">-</strong></div>
+          <div><span>ADC / 服务账号</span><strong id="auth-adc-state">-</strong></div>
+          <div><span>代理</span><strong id="auth-proxy-state">-</strong></div>
+        </div>
+        <p id="auth-note" class="muted"></p>
+        <div class="row wrap">
+          <button id="oauth-start-btn" class="btn primary">跳转 Google 授权登录</button>
+          <button id="oauth-callback-btn" class="btn">提交授权码</button>
+          <button id="oauth-logout-btn" class="btn danger">清除 OAuth 登录</button>
+        </div>
+        <div id="auth-url-box" class="auth-box hidden">
+          <div class="muted">授权链接：如果 AstrBot 页面沙箱拦截了新标签页，请复制下面链接到浏览器打开。</div>
+          <div class="row wrap" style="margin-top: 8px">
+            <a id="auth-link" class="auth-link" target="_blank" rel="noopener noreferrer">在新标签页打开 Google 授权页</a>
+            <button id="oauth-copy-btn" class="btn">复制授权链接</button>
+          </div>
+          <textarea id="auth-url-text" readonly rows="3" class="input full" style="margin-top: 8px"></textarea>
+        </div>
+        <div class="row wrap" style="margin-top: 10px">
+          <input id="auth-code-input" class="input grow" placeholder="将 Google 完成后显示的授权码粘贴到这里" />
+          <button id="oauth-submit-code-btn" class="btn primary">提交授权码完成登录</button>
+        </div>
+        <p id="auth-message" class="muted"></p>
+      </section>
+
       <section class="card">
         <div class="card-head">
           <div>

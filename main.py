@@ -14,6 +14,7 @@ from .colab_worker import PLUGIN_NAME
 from .colab_worker.config import Config
 from .colab_worker.manager import ColabManager
 from .colab_worker.models import ColabError, ErrorCode
+from .colab_worker.oauth import OAuthLoginManager
 from .colab_worker.redaction import redact_text
 from .colab_worker.tools import build_tools
 
@@ -41,6 +42,11 @@ class ColabWorkerPlugin(Star):
             self.cfg,
             context=context,
             logger=logger,
+        )
+        self.oauth = OAuthLoginManager(
+            self.cfg,
+            logger=logger,
+            audit=self.manager.audit,
         )
         self._register_web_apis()
         self._register_tools()
@@ -85,6 +91,10 @@ class ColabWorkerPlugin(Star):
         reg("approval/deny", self.api_deny, ["POST"], "Deny dangerous command")
         reg("audit", self.api_audit, ["GET"], "Audit tail")
         reg("install", self.api_install, ["POST"], "Check/install google-colab-cli")
+        reg("auth/status", self.api_auth_status, ["GET"], "Google OAuth login status")
+        reg("auth/start", self.api_auth_start, ["POST"], "Start Google Colab OAuth flow")
+        reg("auth/callback", self.api_auth_callback, ["POST"], "Submit Google OAuth code")
+        reg("auth/logout", self.api_auth_logout, ["POST"], "Clear plugin OAuth credentials")
 
     async def initialize(self):
         logger.info(
@@ -342,3 +352,34 @@ class ColabWorkerPlugin(Star):
             )
         status = self.manager.installer.public_status()
         return json_response({"ok": True, "started": True, **status})
+
+    async def api_auth_status(self):
+        from astrbot.api.web import json_response
+
+        return json_response(self.oauth.status())
+
+    async def api_auth_start(self):
+        from astrbot.api.web import error_response, json_response
+
+        try:
+            return json_response(await self.oauth.start_flow())
+        except ColabError as exc:
+            return error_response(exc.message, status_code=400)
+
+    async def api_auth_callback(self):
+        from astrbot.api.web import error_response, json_response, request
+
+        payload = await request.json(default={})
+        try:
+            data = await self.oauth.complete_flow(
+                str(payload.get("flow_id") or ""),
+                str(payload.get("code") or ""),
+            )
+            return json_response(data)
+        except ColabError as exc:
+            return error_response(exc.message, status_code=400)
+
+    async def api_auth_logout(self):
+        from astrbot.api.web import json_response
+
+        return json_response(await self.oauth.logout())

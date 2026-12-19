@@ -5,6 +5,9 @@ let context = null;
 let busy = false;
 let pollTimer = null;
 let lastLogTask = null;
+let oauthFlowId = "";
+let oauthAuthUrl = "";
+let authInfo = {};
 
 function fmtTime(ts) {
   if (!ts) return "-";
@@ -306,8 +309,146 @@ async function refreshAudit() {
   }
 }
 
+function renderAuth(data) {
+  authInfo = data || {};
+  const mode = data.auth_mode || "-";
+  const loggedIn = Boolean(data.oauth_logged_in);
+  const pillEl = $("auth-pill");
+  if (loggedIn) pill($("auth-pill"), "OAuth 已登录", "ok");
+  else if (mode === "adc" || mode === "service_account") pill($("auth-pill"), "使用 " + mode, "primary");
+  else pill($("auth-pill"), "OAuth 未登录", "warn");
+
+  setText("auth-mode", mode);
+  setText("auth-login-state", loggedIn ? ("已保存（" + (data.oauth_token_source || "token") + "）") : "未登录");
+  setText("auth-adc-state", data.adc_configured ? "已配置" : "未配置");
+  setText("auth-proxy-state", data.proxy_enabled ? "开" : "关");
+
+  let note = "";
+  if (!data.oauth_available) {
+    note = "当前缺少 google-colab-cli / google-auth-oauthlib，请先在上面安装 Colab CLI。";
+  } else if (mode !== "oauth2") {
+    note = `当前 auth_mode=${mode}。完成网页登录后，请在插件配置中把 auth_mode 改为 oauth2 并加载，插件才会使用 OAuth 凭据。`;
+  } else {
+    note = "当前 auth_mode=oauth2；点击按钮生成 Google 授权链接，授权后把 Google 显示的授权码粘贴回页面提交。";
+  }
+  setText("auth-note", note);
+  if (!data.oauth_available) {
+    setText("auth-message", "");
+  }
+}
+
+async function refreshAuth() {
+  try {
+    const data = await apiGet("auth/status");
+    renderAuth(data);
+  } catch (err) {
+    setBanner("加载登录授权状态失败: " + (err.message || err), true);
+  }
+}
+
 async function refreshAll() {
-  await Promise.allSettled([refreshStatus(), refreshTasks(), refreshAudit()]);
+  await Promise.allSettled([refreshStatus(), refreshTasks(), refreshAudit(), refreshAuth()]);
+}
+
+function showAuthUrl(authUrl, flowId) {
+  oauthFlowId = flowId || "";
+  oauthAuthUrl = authUrl || "";
+  const box = $("auth-url-box");
+  const link = $("auth-link");
+  const text = $("auth-url-text");
+  if (!oauthAuthUrl) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  link.href = oauthAuthUrl;
+  text.value = oauthAuthUrl;
+}
+
+async function copyAuthUrl() {
+  if (!oauthAuthUrl) return;
+  try {
+    await navigator.clipboard.writeText(oauthAuthUrl);
+    setText("auth-message", "授权链接已复制到剪贴板。");
+  } catch (err) {
+    const text = $("auth-url-text");
+    text.focus();
+    text.select();
+    try {
+      document.execCommand("copy");
+      setText("auth-message", "授权链接已复制到剪贴板。");
+    } catch (e2) {
+      setText("auth-message", "请手动复制上面的授权链接。");
+    }
+  }
+}
+
+async function startOAuth() {
+  await runAction(async () => {
+    setText("auth-message", "正在生成 Google 授权链接...");
+    let popup = null;
+    try {
+      // Open synchronously during the click gesture, then navigate after API returns.
+      popup = window.open("about:blank", "_blank");
+    } catch (err) {
+      popup = null;
+    }
+    const data = await apiPost("auth/start", {});
+    showAuthUrl(data.auth_url, data.flow_id);
+    setText(
+      "auth-message",
+      "已生成授权链接。正在尝试打开新标签页；如果被拦截，请复制下方链接到浏览器打开。",
+    );
+    let opened = false;
+    if (popup && !popup.closed) {
+      try {
+        popup.opener = null;
+        popup.location.href = data.auth_url;
+        opened = true;
+      } catch (err) {
+        opened = false;
+      }
+    }
+    if (!opened) {
+      setText(
+        "auth-message",
+        "浏览器/AstrBot 页面沙箱拦截了新标签页。请复制下方授权链接，在浏览器打开并完成 Google 授权，然后回来粘贴授权码。",
+      );
+    }
+  });
+}
+
+async function submitOAuthCode() {
+  const code = String($("auth-code-input").value || "").trim();
+  if (!oauthFlowId) {
+    setBanner("请先点击“跳转 Google 授权登录”生成授权链接。", true);
+    return;
+  }
+  if (!code) {
+    setBanner("请粘贴 Google 返回的授权码。", true);
+    return;
+  }
+  await runAction(async () => {
+    setText("auth-message", "正在兑换授权码...");
+    const data = await apiPost("auth/callback", { flow_id: oauthFlowId, code });
+    $("auth-code-input").value = "";
+    let msg = data.message || "Google 授权成功。";
+    if (data.note) msg += " " + data.note;
+    setText("auth-message", msg);
+    setBanner(msg, false);
+    showAuthUrl("", "");
+    await refreshAuth();
+  });
+}
+
+async function logoutOAuth() {
+  if (!window.confirm("确认清除插件保存的 Google OAuth 登录凭据？")) return;
+  await runAction(async () => {
+    const data = await apiPost("auth/logout", {});
+    setText("auth-message", data.message || "已清除 OAuth 登录。");
+    showAuthUrl("", "");
+    await refreshAuth();
+  });
 }
 
 async function runAction(fn) {
@@ -380,6 +521,11 @@ function bindEvents() {
     const res = await apiPost("install", { action: "install" });
     if (res.ok === false) throw new Error(res.error || res.message || "安装失败");
   }));
+  $("oauth-start-btn").addEventListener("click", () => startOAuth());
+  $("oauth-callback-btn").addEventListener("click", () => submitOAuthCode());
+  $("oauth-submit-code-btn").addEventListener("click", () => submitOAuthCode());
+  $("oauth-copy-btn").addEventListener("click", () => copyAuthUrl());
+  $("oauth-logout-btn").addEventListener("click", () => logoutOAuth());
 }
 
 function applyI18n() {

@@ -95,6 +95,7 @@ class Config:
         self.logs_dir = self.data_dir / "logs"
         self.keys_dir = self.data_dir / "keys"
         self.cli_dir = self.data_dir / "cli"
+        self.colab_home_dir = self.data_dir / "home"
         self.state_path = self.data_dir / "state.json"
         self.approvals_path = self.data_dir / "approvals.json"
         self.install_status_path = self.data_dir / "install_status.json"
@@ -118,6 +119,7 @@ class Config:
             self.logs_dir,
             self.keys_dir,
             self.cli_dir,
+            self.colab_home_dir,
         ):
             path.mkdir(parents=True, exist_ok=True)
             try:
@@ -223,9 +225,27 @@ class Config:
             env["no_proxy"] = no_proxy
         return env
 
+    def colab_env_overrides(self) -> dict[str, str]:
+        env: dict[str, str] = {}
+        if self.auth_mode == "oauth2":
+            # Keep CLI legacy token / keyrings.alt files inside plugin_data.
+            env["HOME"] = str(self.colab_home_dir)
+            env["PYTHON_KEYRING_BACKEND"] = "keyrings.alt.file.PlaintextKeyring"
+        env.update(self.proxy_env())
+        return env
+
     def proxy_env_prefix(self) -> list[str]:
         """Return argv prefix for wrapping a local subprocess with proxy env."""
         pairs = self.proxy_env()
+        if not pairs:
+            return []
+        argv = ["env"]
+        for key in sorted(pairs):
+            argv.append(f"{key}={pairs[key]}")
+        return argv
+
+    def colab_env_prefix(self) -> list[str]:
+        pairs = self.colab_env_overrides()
         if not pairs:
             return []
         argv = ["env"]

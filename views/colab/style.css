@@ -211,6 +211,23 @@ td.cmd { max-width: 380px; word-break: break-word; font-family: ui-monospace, SF
 .list-item .cmd { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-word; margin: 6px 0; }
 .list-item .meta { color: var(--muted); font-size: 11px; }
 
+.auth-box {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+
+.auth-link {
+  color: var(--primary);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.input.full { width: 100%; }
+.input.grow { flex: 1 1 320px; }
+
 .empty { color: var(--muted); font-size: 12px; padding: 8px 0; }
 .ok-text { color: var(--ok); }
 .bad-text { color: var(--danger); }

@@ -175,10 +175,24 @@ colab_status -> colab_start -> colab_exec -> ...
 - 查看状态机、连接方式、空闲剩余、后台任务数、最近错误
 - 启动 / 停止 / 重启 / 健康检查
 - 查看并手动检查/安装 `google-colab-cli`
+- **Google Colab 登录授权**：点击按钮生成 OAuth2 授权链接、复制链接、粘贴授权码完成登录、清除 OAuth 凭据
 - 查看任务列表、日志、终止任务
 - 审批/拒绝危险命令
 - 查看最近审计
 - 配置摘要（不显示密钥明文）
+
+### Google Colab 登录授权
+
+页面“Google Colab 登录授权”卡片支持：
+
+1. 点击“跳转 Google 授权登录”，插件调用与 `google-colab-cli` 相同的 OAuth2 远程授权流程生成 `accounts.google.com` 授权链接。
+2. 如果浏览器/AstrBot 页面沙箱拦截新标签页，页面会显示授权链接和“复制授权链接”按钮，可粘贴到浏览器打开。
+3. 在 Google 页面完成授权后，复制页面显示的授权码，粘贴回插件页面并点击“提交授权码完成登录”。
+4. 凭据保存在 `data/plugin_data/astrbot_plugin_colab_worker/home/` 下（权限 0600/0700，不写日志），不提交到仓库。
+5. 登录成功后如果当前 `auth_mode` 不是 `oauth2`，需要把 `auth_mode` 改为 `oauth2` 并保存/重载，插件才会用网页 OAuth 登录执行 Colab 命令。
+6. `requirements.txt` 包含 `keyrings.alt`，插件在 `auth_mode=oauth2` 时为 `colab` 子进程设置插件私有 `HOME` 和文件式 keyring 后端，避免无桌面 keyring 环境下 OAuth token 丢失。
+
+> AstrBot 插件视图 iframe 的 sandbox 当前只有 `allow-scripts allow-forms allow-downloads`，没有 `allow-popups`，因此页面尝试 `window.open` 新标签页可能被浏览器/AstrBot 拦截；页面同时提供授权链接文本和复制按钮作为兜底。
 
 页面通过 AstrBot 原生 `window.AstrBotPluginView` bridge 调用后端 API，所有接口注册在：
 

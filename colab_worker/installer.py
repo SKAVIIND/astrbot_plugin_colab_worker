@@ -193,6 +193,7 @@ class ColabCliInstaller:
             "--retries",
             "3",
             "google-colab-cli",
+            "keyrings.alt",
         ]
         env = os.environ.copy()
         env.update(self.config.proxy_env())
