@@ -65,6 +65,7 @@ def _error(exc: Exception) -> str:
     )
 
 
+@dataclass
 class BaseColabTool(FunctionTool[AstrAgentContext]):
     manager: Any = None
 

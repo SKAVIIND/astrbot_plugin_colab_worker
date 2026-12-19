@@ -173,9 +173,13 @@ class SSHAdapter(Executor):
         timed_out = False
         try:
             if timeout and timeout > 0:
-                code = await asyncio.wait_for(proc.wait(), timeout=timeout)
+                result = await asyncio.wait_for(proc.wait(), timeout=timeout)
             else:
-                code = await proc.wait()
+                result = await proc.wait()
+            code = getattr(result, "exit_status", None)
+            if code is None:
+                signal = getattr(result, "exit_signal", None)
+                code = 128 + int(signal) if signal else 1
         except asyncio.TimeoutError:
             timed_out = True
             try:
