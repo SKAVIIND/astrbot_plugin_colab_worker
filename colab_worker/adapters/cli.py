@@ -31,6 +31,7 @@ class CLIAdapter(Executor):
             key_path = self.config.get_str("service_account_key_path")
             if key_path:
                 env["GOOGLE_APPLICATION_CREDENTIALS"] = str(Path(key_path).expanduser())
+        env.update(self.config.proxy_env())
         return env
 
     async def _cli_path(self) -> str:

@@ -66,6 +66,9 @@ GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
 
 | 配置项 | 默认 | 说明 |
 | --- | --- | --- |
+| `proxy_enabled` | `false` | 开启后对 colab 命令和 pip 安装子进程追加代理环境变量 |
+| `proxy_url` | `""` | 代理地址，例如 `http://127.0.0.1:7890` 或 `socks5h://127.0.0.1:1080`；支持带账号密码，schema 中 secret=true |
+| `proxy_no_proxy` | `127.0.0.1,localhost,host.docker.internal` | 不走代理的地址列表 |
 | `colab_cli_path` | `colab` | 可写命令名或绝对路径 |
 | `session_name` | `astrbot-worker` | Colab CLI 本地会话名 |
 | `gpu_type` | `""` | `""`/`T4`/`L4`/`G4`/`H100`/`A100` |
@@ -94,7 +97,25 @@ GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
 | `log_level` | `INFO` | 日志级别 |
 | `auto_install_colab` | `true` | 插件加载时自动检查/安装 Colab CLI |
 
-所有敏感配置不要写进代码或日志；`service_api_key` 在 schema 中标记 `secret: true`。
+所有敏感配置不要写进代码或日志；`service_api_key`、`proxy_url` 在 schema 中标记 `secret: true`。
+
+### 代理配置
+
+需要代理才能访问 Google Colab 或 PyPI 时：
+
+```text
+proxy_enabled = true
+proxy_url = http://127.0.0.1:7890
+proxy_no_proxy = 127.0.0.1,localhost,host.docker.internal
+```
+
+开启后插件会对这些本地子进程注入 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY`（及小写形式）和 `NO_PROXY`：
+
+- `colab new/status/stop/upload/download/exec/ssh --proxy-mode`
+- `colab ssh --proxy-mode` 的 asyncssh `proxy_command`（用 `env` 包装）
+- 插件自动执行 `pip install google-colab-cli` 的安装子进程
+
+代理 URL 不会写入审计或页面配置摘要（只显示开/关和是否已配置）。
 
 ### 4. 使用
 

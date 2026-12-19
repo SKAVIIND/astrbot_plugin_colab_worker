@@ -33,6 +33,9 @@ DEFAULT_ALLOWED_COMMANDS = [
 DEFAULTS: dict[str, Any] = {
     "auto_install_colab": True,
     "colab_install_timeout_seconds": 600,
+    "proxy_enabled": False,
+    "proxy_url": "",
+    "proxy_no_proxy": "127.0.0.1,localhost,host.docker.internal",
     "colab_cli_path": "colab",
     "session_name": "astrbot-worker",
     "gpu_type": "",
@@ -200,6 +203,36 @@ class Config:
         mode = self.get_str("security_mode", "confirm").lower()
         return mode if mode in ("safe", "confirm", "unsafe") else "confirm"
 
+    def proxy_env(self) -> dict[str, str]:
+        if not self.get_bool("proxy_enabled", False):
+            return {}
+        url = self.get_str("proxy_url")
+        if not url:
+            return {}
+        env = {
+            "HTTP_PROXY": url,
+            "HTTPS_PROXY": url,
+            "ALL_PROXY": url,
+            "http_proxy": url,
+            "https_proxy": url,
+            "all_proxy": url,
+        }
+        no_proxy = self.get_str("proxy_no_proxy")
+        if no_proxy:
+            env["NO_PROXY"] = no_proxy
+            env["no_proxy"] = no_proxy
+        return env
+
+    def proxy_env_prefix(self) -> list[str]:
+        """Return argv prefix for wrapping a local subprocess with proxy env."""
+        pairs = self.proxy_env()
+        if not pairs:
+            return []
+        argv = ["env"]
+        for key in sorted(pairs):
+            argv.append(f"{key}={pairs[key]}")
+        return argv
+
     def upload_allowed_dirs(self) -> list[Path]:
         dirs = [self.uploads_dir]
         for raw in self.get_list("upload_allowed_dirs"):
@@ -216,6 +249,8 @@ class Config:
     def public_summary(self) -> dict[str, Any]:
         return {
             "auto_install_colab": self.get_bool("auto_install_colab", True),
+            "proxy_enabled": self.get_bool("proxy_enabled", False),
+            "proxy_configured": bool(self.get_str("proxy_url")),
             "colab_cli_path": self.get_str("colab_cli_path", "colab"),
             "session_name": self.get_str("session_name", "astrbot-worker"),
             "gpu_type": self.get_str("gpu_type", ""),
@@ -241,6 +276,11 @@ class Config:
         }
 
     def validate_for_execution(self) -> None:
+        if self.get_bool("proxy_enabled", False) and not self.get_str("proxy_url"):
+            raise ColabError(
+                ErrorCode.INVALID_ARGUMENT,
+                "已开启 proxy_enabled，但 proxy_url 为空；请填写代理地址或关闭代理。",
+            )
         if self.execution_mode == "daemon":
             if not self.get_str("service_api_key"):
                 raise ColabError(

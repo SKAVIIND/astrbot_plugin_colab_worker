@@ -129,6 +129,7 @@ function renderStatus(data) {
       ["最大并发", config.max_concurrent_commands],
       ["输出上限", config.max_output_chars],
       ["自动安装 CLI", config.auto_install_colab ? "开" : "关"],
+      ["CLI 代理", config.proxy_enabled ? (config.proxy_configured ? "开（已配置）" : "开（未填写地址）") : "关"],
       ["数据目录", config.data_dir],
     ];
     for (const [k, v] of rows) {

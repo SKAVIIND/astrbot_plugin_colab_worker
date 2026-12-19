@@ -33,6 +33,7 @@ class SSHAdapter(Executor):
             key_path = self.config.get_str("service_account_key_path")
             if key_path:
                 env["GOOGLE_APPLICATION_CREDENTIALS"] = str(Path(key_path).expanduser())
+        env.update(self.config.proxy_env())
         return env
 
     async def _cli_path(self) -> str:
@@ -88,7 +89,7 @@ class SSHAdapter(Executor):
         cli = await self._cli_path()
         await self._ensure_keypair()
         session = self.config.get_str("session_name", "astrbot-worker")
-        return (
+        return tuple(self.config.proxy_env_prefix()) + (
             cli,
             "--config",
             str(self.config.colab_config_path),

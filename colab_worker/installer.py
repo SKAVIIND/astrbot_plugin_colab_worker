@@ -195,6 +195,7 @@ class ColabCliInstaller:
             "google-colab-cli",
         ]
         env = os.environ.copy()
+        env.update(self.config.proxy_env())
         res = await run_command(
             argv,
             timeout=timeout,

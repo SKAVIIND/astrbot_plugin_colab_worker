@@ -15,6 +15,25 @@
       "step": 10
     }
   },
+  "proxy_enabled": {
+    "type": "bool",
+    "description": "启用 Colab CLI 代理",
+    "default": false,
+    "hint": "开启后对 colab 命令和 pip 安装子进程设置 HTTP_PROXY / HTTPS_PROXY / ALL_PROXY。"
+  },
+  "proxy_url": {
+    "type": "string",
+    "description": "代理地址",
+    "default": "",
+    "secret": true,
+    "hint": "例如 http://127.0.0.1:7890 或 socks5h://127.0.0.1:1080；可包含账号密码，不会写日志。"
+  },
+  "proxy_no_proxy": {
+    "type": "string",
+    "description": "NO_PROXY 直连列表",
+    "default": "127.0.0.1,localhost,host.docker.internal",
+    "hint": "这些地址不走代理。"
+  },
   "colab_cli_path": {
     "type": "string",
     "description": "colab 命令路径",

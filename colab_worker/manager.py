@@ -85,7 +85,10 @@ class ColabManager:
         return CLIAdapter(self.config, self.installer, self.logger)
 
     def _secrets(self) -> list[str]:
-        values = [self.config.get_str("service_api_key")]
+        values = [
+            self.config.get_str("service_api_key"),
+            self.config.get_str("proxy_url"),
+        ]
         env_name = self.config.get_str("tailscale_auth_key_env", "TAILSCALE_AUTH_KEY")
         if env_name and os.environ.get(env_name):
             values.append(os.environ.get(env_name, ""))
