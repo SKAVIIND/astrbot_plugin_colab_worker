@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -32,6 +33,7 @@ class OAuthLoginManager:
         self.audit = audit
         self._flows: dict[str, dict[str, Any]] = {}
         self._lock = asyncio.Lock()
+        self._env_lock = threading.Lock()
         self.token_path = (
             config.colab_home_dir / ".config" / "colab-cli" / "token.json"
         )
@@ -175,6 +177,10 @@ class OAuthLoginManager:
                     ErrorCode.INTERNAL_ERROR,
                     f"生成 Google 授权链接失败: {redact_text(str(exc))}",
                 ) from exc
+            if len(self._flows) >= 5:
+                oldest = sorted(self._flows.items(), key=lambda kv: kv[1].get("created_at", 0))
+                for old_id, _ in oldest[: len(self._flows) - 4]:
+                    self._flows.pop(old_id, None)
             flow_id = "oauth_" + uuid.uuid4().hex[:12]
             self._flows[flow_id] = {"flow": flow, "created_at": time.time()}
             if self.audit:
@@ -194,11 +200,38 @@ class OAuthLoginManager:
 
     def _exchange(self, flow: Any, code: str) -> str:
         # Same semantics as google-colab-cli's remote OAuth flow.
-        flow.oauth2session.scope = None
-        token = flow.fetch_token(code=code)
-        flow.oauth2session.scope = token.get("scope")
-        creds = flow.credentials
-        return creds.to_json()
+        # Apply plugin proxy config because token exchange runs inside the
+        # AstrBot process (not inside a colab CLI subprocess).
+        proxy_env = self.config.proxy_env()
+        proxy_url = self.config.get_str("proxy_url") if self.config.get_bool("proxy_enabled", False) else ""
+        session = getattr(flow, "oauth2session", None)
+        if session is not None and proxy_url:
+            try:
+                session.proxies.update({"http": proxy_url, "https": proxy_url})
+            except Exception:
+                pass
+        if not proxy_env:
+            flow.oauth2session.scope = None
+            token = flow.fetch_token(code=code)
+            flow.oauth2session.scope = token.get("scope")
+            return flow.credentials.to_json()
+
+        with self._env_lock:
+            saved: dict[str, Any] = {}
+            for key, value in proxy_env.items():
+                saved[key] = os.environ.get(key)
+                os.environ[key] = value
+            try:
+                flow.oauth2session.scope = None
+                token = flow.fetch_token(code=code)
+                flow.oauth2session.scope = token.get("scope")
+                return flow.credentials.to_json()
+            finally:
+                for key, old in saved.items():
+                    if old is None:
+                        os.environ.pop(key, None)
+                    else:
+                        os.environ[key] = old
 
     def _save_token_file(self, token_json: str) -> None:
         target = self.token_path

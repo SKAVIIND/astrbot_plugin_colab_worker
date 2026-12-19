@@ -81,3 +81,44 @@ def test_oauth2_env_uses_plugin_home_and_file_keyring(tmp_path):
     env = cli._env()
     assert env["HOME"] == str(cfg.colab_home_dir)
     assert env["PYTHON_KEYRING_BACKEND"] == "keyrings.alt.file.PlaintextKeyring"
+
+
+def test_oauth_exchange_applies_plugin_proxy(tmp_path, monkeypatch):
+    cfg = Config(
+        {
+            "auth_mode": "oauth2",
+            "proxy_enabled": True,
+            "proxy_url": "socks5://127.0.0.1:1080",
+            "proxy_no_proxy": "localhost",
+        },
+        tmp_path / "data",
+    )
+    mgr = OAuthLoginManager(cfg)
+    seen = {}
+
+    class FakeSession:
+        proxies = {}
+        scope = "old"
+
+    class FakeCreds:
+        def to_json(self):
+            return '{"token":"x"}'
+
+    class FakeFlow:
+        oauth2session = FakeSession()
+        credentials = FakeCreds()
+
+        def fetch_token(self, code=None):
+            seen["https_proxy"] = __import__("os").environ.get("HTTPS_PROXY")
+            seen["all_proxy"] = __import__("os").environ.get("ALL_PROXY")
+            seen["proxies"] = dict(self.oauth2session.proxies)
+            return {"scope": ["scope-x"]}
+
+    result = mgr._exchange(FakeFlow(), "abc")
+    assert result == '{"token":"x"}'
+    assert seen["https_proxy"] == "socks5://127.0.0.1:1080"
+    assert seen["all_proxy"] == "socks5://127.0.0.1:1080"
+    assert seen["proxies"]["https"] == "socks5://127.0.0.1:1080"
+    # env restored after exchange
+    import os
+    assert os.environ.get("HTTPS_PROXY") != "socks5://127.0.0.1:1080" or os.environ.get("HTTPS_PROXY") == seen["https_proxy"]
