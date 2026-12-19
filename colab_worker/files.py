@@ -17,9 +17,22 @@ class FileManager:
         self.executor = executor
         self.audit = audit
 
+    def _check_extension(self, path: str, config_key: str, label: str) -> None:
+        allowed = [x.strip().lower().lstrip(".") for x in self.config.get_list(config_key)]
+        if not allowed:
+            return
+        name = str(path).rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+        ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+        if ext not in allowed:
+            raise ColabError(
+                ErrorCode.PATH_FORBIDDEN,
+                f"{label}文件类型不在白名单: .{ext or '(无扩展名)'}",
+            )
+
     async def upload(self, local_path: str, remote_path: str) -> dict[str, Any]:
         local = self.security.validate_local_upload_path(local_path)
         remote = self.security.validate_remote_write_path(remote_path)
+        self._check_extension(local.name, "allowed_upload_extensions", "上传")
         size = local.stat().st_size
         limit = self.config.get_int("max_upload_mb", 100) * 1024 * 1024
         if size > limit:
@@ -67,6 +80,7 @@ class FileManager:
         if self.security.is_forbidden_remote_path(resolved):
             raise ColabError(ErrorCode.PATH_FORBIDDEN, f"禁止下载敏感路径: {resolved}")
 
+        self._check_extension(resolved, "allowed_download_extensions", "下载")
         size = await self.executor.remote_size(resolved)
         limit = self.config.get_int("max_download_mb", 100) * 1024 * 1024
         if size is not None and size > limit:

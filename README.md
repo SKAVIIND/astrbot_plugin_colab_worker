@@ -249,6 +249,8 @@ STOPPED -> STARTING -> READY -> BUSY -> STOPPING -> ERROR
 - 禁止 `/proc`、`/sys`、`/etc/passwd`、`/etc/shadow`、`.ssh`、`.env`、credentials、service account、id_rsa/id_ed25519 等
 - 下载前远程 `realpath` 校验，拒绝符号链接逃逸和敏感路径
 - 上传/下载均有大小限制
+- 可通过 `allowed_upload_extensions` / `allowed_download_extensions` 配置扩展名白名单（默认空列表=不限制）
+- daemon 默认每分钟请求限流 120 次（可在 daemon config 中调整 `rate_limit_per_minute`）
 
 ### 审计与脱敏
 

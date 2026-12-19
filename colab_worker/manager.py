@@ -395,6 +395,11 @@ class ColabManager:
                 denied_reason=decision.reasons,
                 error_code=decision.error_code,
             )
+            if decision.reasons:
+                await self.notifier.send_admin(
+                    f"命令被拒绝（{actor_name or actor_id or '未知'}）: {command}\n"
+                    f"原因: {'; '.join(decision.reasons)}"
+                )
             result = {
                 "ok": False,
                 "error_code": decision.error_code or ErrorCode.COMMAND_BLOCKED.value,

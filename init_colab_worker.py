@@ -87,6 +87,19 @@ def main(argv: list[str]) -> int:
             cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
         except Exception:
             cfg = {}
+    # Environment fallbacks (all optional; config file takes precedence).
+    cfg.setdefault("worker_dir", str(worker_dir))
+    if not cfg.get("api_key"):
+        cfg["api_key"] = os.environ.get("COLAB_WORKER_API_KEY", "")
+    if not cfg.get("port"):
+        cfg["port"] = os.environ.get("COLAB_WORKER_PORT", "18765")
+    if not cfg.get("host"):
+        cfg["host"] = os.environ.get("COLAB_WORKER_HOST", "127.0.0.1")
+    if not cfg.get("tunnel_mode"):
+        cfg["tunnel_mode"] = os.environ.get("COLAB_TUNNEL_MODE", "none")
+    if not cfg.get("tailscale_auth_key"):
+        ts_env = str(cfg.get("tailscale_auth_key_env") or "TAILSCALE_AUTH_KEY")
+        cfg["tailscale_auth_key"] = os.environ.get(ts_env, "")
     for key in ("api_key", "tailscale_auth_key"):
         val = str(cfg.get(key) or "")
         if val:

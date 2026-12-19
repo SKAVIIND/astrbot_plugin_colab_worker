@@ -65,6 +65,8 @@ DEFAULTS: dict[str, Any] = {
     "allow_admin_self_confirm": False,
     "force_reclaim_with_tasks": False,
     "upload_allowed_dirs": [],
+    "allowed_upload_extensions": [],
+    "allowed_download_extensions": [],
     "remote_allowed_roots": ["/content"],
     "audit_log_path": "",
     "log_level": "INFO",

@@ -70,6 +70,22 @@ def test_upload_size_limit_and_path_traversal(make_manager):
     assert run(scenario()).code == ErrorCode.FILE_TOO_LARGE.value
 
 
+def test_upload_extension_whitelist(make_manager):
+    mgr, mock, cfg = make_manager(allowed_upload_extensions=["csv"])
+    mgr.security = __import__("colab_worker.security", fromlist=["SecurityPolicy"]).SecurityPolicy(cfg)
+    mgr.files.security = mgr.security
+
+    async def scenario():
+        await mgr.ensure_ready()
+        bad = cfg.uploads_dir / "script.sh"
+        bad.write_text("echo hi", encoding="utf-8")
+        with pytest.raises(ColabError) as exc:
+            await mgr.upload_file(str(bad), "/content/script.sh")
+        return exc.value
+
+    assert run(scenario()).code == ErrorCode.PATH_FORBIDDEN.value
+
+
 def test_audit_redaction_helpers(tmp_path):
     from colab_worker.audit import AuditLogger
     from colab_worker.redaction import redact_text

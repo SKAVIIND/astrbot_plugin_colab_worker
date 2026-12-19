@@ -34,6 +34,23 @@ API_KEY = ""
 WORKER_DIR = Path(DEFAULT_WORKER_DIR)
 TASKS_DIR = WORKER_DIR / "tasks"
 RUNNER = WORKER_DIR / "remote_runner.py"
+RATE_LIMIT_PER_MINUTE = 120
+_RATE_LOCK = threading.Lock()
+_RATE_HITS: dict[str, list[float]] = {}
+
+
+def _rate_limited(client: str) -> bool:
+    if RATE_LIMIT_PER_MINUTE <= 0:
+        return False
+    now = time.time()
+    with _RATE_LOCK:
+        hits = [t for t in _RATE_HITS.get(client, []) if now - t < 60.0]
+        if len(hits) >= RATE_LIMIT_PER_MINUTE:
+            _RATE_HITS[client] = hits
+            return True
+        hits.append(now)
+        _RATE_HITS[client] = hits
+    return False
 
 
 def _json_response(handler, status: int, payload: dict) -> None:
@@ -180,6 +197,9 @@ class Handler(BaseHTTPRequestHandler):
     def _auth(self) -> bool:
         if not API_KEY:
             _json_response(self, 503, {"ok": False, "error": "API key not configured"})
+            return False
+        if _rate_limited(self.client_address[0] if self.client_address else "unknown"):
+            _json_response(self, 429, {"ok": False, "error": "rate limited"})
             return False
         if self.headers.get("X-API-Key", "") != API_KEY:
             _json_response(self, 401, {"ok": False, "error": "unauthorized"})
@@ -344,7 +364,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main(argv: list[str]) -> int:
-    global API_KEY, WORKER_DIR, TASKS_DIR, RUNNER
+    global API_KEY, WORKER_DIR, TASKS_DIR, RUNNER, RATE_LIMIT_PER_MINUTE
     import argparse
 
     parser = argparse.ArgumentParser()
@@ -355,6 +375,10 @@ def main(argv: list[str]) -> int:
     if not API_KEY:
         print("api_key required", file=sys.stderr)
         return 2
+    try:
+        RATE_LIMIT_PER_MINUTE = int(cfg.get("rate_limit_per_minute", 120))
+    except (TypeError, ValueError):
+        RATE_LIMIT_PER_MINUTE = 120
     WORKER_DIR = Path(cfg.get("worker_dir") or DEFAULT_WORKER_DIR)
     TASKS_DIR = WORKER_DIR / "tasks"
     RUNNER = WORKER_DIR / "remote_runner.py"

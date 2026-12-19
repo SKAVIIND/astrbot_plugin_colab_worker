@@ -374,6 +374,18 @@
       "/content"
     ]
   },
+  "allowed_upload_extensions": {
+    "type": "list",
+    "description": "允许上传的扩展名白名单",
+    "default": [],
+    "hint": "留空表示不限制扩展名；填写如 py、csv、pt、safetensors（不含点）。"
+  },
+  "allowed_download_extensions": {
+    "type": "list",
+    "description": "允许下载的扩展名白名单",
+    "default": [],
+    "hint": "留空表示不限制扩展名（敏感路径黑名单始终生效）。"
+  },
   "audit_log_path": {
     "type": "string",
     "description": "审计日志路径",
