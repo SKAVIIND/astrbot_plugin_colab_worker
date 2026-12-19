@@ -1,0 +1,16 @@
+{
+  "views": {
+    "colab": {
+      "title": "Colab 工作节点",
+      "description": "查看会话状态、管理 Colab CLI 安装、操作任务、审批危险命令和查看审计。",
+      "heading": "Colab 工作节点",
+      "subtitle": "远程 Bash、文件传输、后台任务与生命周期管理"
+    }
+  },
+  "pages": {
+    "colab": {
+      "title": "Colab 工作节点",
+      "description": "查看会话状态、管理 Colab CLI 安装、操作任务、审批危险命令和查看审计。"
+    }
+  }
+}

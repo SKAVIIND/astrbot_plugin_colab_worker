@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Colab 工作节点</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div>
+          <div class="eyebrow">GOOGLE COLAB WORKER</div>
+          <h1 id="heading">Colab 工作节点</h1>
+          <p class="sub" id="subtitle">远程 Bash、文件传输、后台任务与生命周期管理</p>
+        </div>
+        <div class="top-actions">
+          <span id="state-pill" class="pill neutral">STOPPED</span>
+          <button id="refresh-btn" class="btn">刷新</button>
+        </div>
+      </header>
+
+      <div id="banner" class="banner hidden"></div>
+
+      <section class="grid two">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>会话状态</h2>
+              <p class="muted" id="session-name">-</p>
+            </div>
+            <span id="health-pill" class="pill neutral">未知</span>
+          </div>
+          <div class="kv-grid">
+            <div><span>状态</span><strong id="v-state">-</strong></div>
+            <div><span>连接方式</span><strong id="v-mode">-</strong></div>
+            <div><span>通道</span><strong id="v-connection">-</strong></div>
+            <div><span>工作目录</span><strong id="v-cwd">-</strong></div>
+            <div><span>空闲剩余</span><strong id="v-idle">-</strong></div>
+            <div><span>后台任务</span><strong id="v-bg">0</strong></div>
+            <div><span>安全模式</span><strong id="v-security">-</strong></div>
+            <div><span>运行时长</span><strong id="v-uptime">-</strong></div>
+          </div>
+          <div class="row wrap">
+            <select id="gpu-select" class="input" title="GPU 类型">
+              <option value="">CPU / 配置默认</option>
+              <option value="T4">T4</option>
+              <option value="L4">L4</option>
+              <option value="G4">G4</option>
+              <option value="H100">H100</option>
+              <option value="A100">A100</option>
+            </select>
+            <button id="start-btn" class="btn primary">启动</button>
+            <button id="restart-btn" class="btn">重启</button>
+            <button id="health-btn" class="btn">健康检查</button>
+            <label class="check"><input type="checkbox" id="force-check" /> 强制（终止任务）</label>
+            <button id="stop-btn" class="btn danger">停止</button>
+          </div>
+          <div id="error-box" class="error-box hidden"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>Colab CLI</h2>
+              <p class="muted">插件加载时自动检查并在缺失时安装 google-colab-cli</p>
+            </div>
+            <span id="cli-pill" class="pill neutral">检测中</span>
+          </div>
+          <div class="kv-grid">
+            <div><span>状态</span><strong id="cli-state">-</strong></div>
+            <div><span>路径</span><strong id="cli-path">-</strong></div>
+            <div><span>版本</span><strong id="cli-version">-</strong></div>
+            <div><span>更新时间</span><strong id="cli-updated">-</strong></div>
+          </div>
+          <p id="cli-message" class="muted"></p>
+          <div class="row wrap">
+            <button id="check-cli-btn" class="btn">重新检查</button>
+            <button id="install-cli-btn" class="btn primary">安装 / 重装 Colab CLI</button>
+          </div>
+          <pre id="cli-output" class="output hidden"></pre>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>后台 / 前台任务</h2>
+            <p class="muted">最近任务、退出码与日志</p>
+          </div>
+          <button id="tasks-refresh-btn" class="btn">刷新任务</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>任务 ID</th>
+                <th>状态</th>
+                <th>类型</th>
+                <th>命令</th>
+                <th>退出码</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="tasks-body"></tbody>
+          </table>
+        </div>
+        <pre id="log-view" class="output hidden"></pre>
+      </section>
+
+      <section class="grid two">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>待审批危险命令</h2>
+              <p class="muted">confirm 模式下需要管理员确认</p>
+            </div>
+            <span id="approval-count" class="pill neutral">0</span>
+          </div>
+          <div id="approvals-list" class="list"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>配置摘要</h2>
+              <p class="muted">敏感值只显示是否已配置</p>
+            </div>
+          </div>
+          <div id="config-summary" class="kv-grid"></div>
+        </article>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>最近审计</h2>
+            <p class="muted">token / API Key / 环境变量值已脱敏</p>
+          </div>
+          <button id="audit-refresh-btn" class="btn">刷新审计</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>动作</th>
+                <th>发起者</th>
+                <th>命令 / 说明</th>
+                <th>结果</th>
+              </tr>
+            </thead>
+            <tbody id="audit-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "views": {
+    "colab": {
+      "title": "Colab Worker",
+      "description": "Inspect session status, manage Colab CLI installation, tasks, approvals, and audit logs.",
+      "heading": "Colab Worker",
+      "subtitle": "Remote Bash, file transfer, background tasks, and lifecycle management"
+    }
+  },
+  "pages": {
+    "colab": {
+      "title": "Colab Worker",
+      "description": "Inspect session status, manage Colab CLI installation, tasks, approvals, and audit logs."
+    }
+  }
+}

@@ -1,0 +1,8 @@
+name: astrbot_plugin_colab_worker
+desc: "远程 Google Colab 通用 Bash/文件/长任务工作节点：自动管理会话生命周期、安全审批与插件管理页面"
+short_desc: "把 Google Colab 当成可远程操作的 Bash 工作节点"
+author: SKAVIIND
+version: 0.1.0
+display_name: Colab 工作节点
+astrbot_version: ">=4.26,<5"
+repo: "https://github.com/SKAVIIND/astrbot_plugin_colab_worker"

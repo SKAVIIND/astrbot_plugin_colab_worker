@@ -1,0 +1,406 @@
+{
+  "auto_install_colab": {
+    "type": "bool",
+    "description": "插件加载时自动检查并安装 google-colab-cli",
+    "default": true,
+    "hint": "检测不到 colab 命令时，自动执行 pip install google-colab-cli。"
+  },
+  "colab_install_timeout_seconds": {
+    "type": "int",
+    "description": "安装 Colab CLI 超时秒数",
+    "default": 600,
+    "slider": {
+      "min": 30,
+      "max": 1800,
+      "step": 10
+    }
+  },
+  "colab_cli_path": {
+    "type": "string",
+    "description": "colab 命令路径",
+    "default": "colab",
+    "hint": "google-colab-cli 安装后的命令名是 colab；也可以填写绝对路径。"
+  },
+  "session_name": {
+    "type": "string",
+    "description": "Colab 会话名",
+    "default": "astrbot-worker"
+  },
+  "gpu_type": {
+    "type": "string",
+    "description": "GPU 类型",
+    "default": "",
+    "options": [
+      "",
+      "T4",
+      "L4",
+      "G4",
+      "H100",
+      "A100"
+    ],
+    "labels": [
+      "CPU",
+      "T4",
+      "L4",
+      "G4",
+      "H100",
+      "A100"
+    ]
+  },
+  "auth_mode": {
+    "type": "string",
+    "description": "认证方式",
+    "default": "adc",
+    "options": [
+      "adc",
+      "service_account",
+      "oauth2"
+    ],
+    "labels": [
+      "ADC",
+      "服务账号",
+      "OAuth2"
+    ],
+    "hint": "服务账号通过 GOOGLE_APPLICATION_CREDENTIALS 或下方路径读取，并传给 colab --auth adc。"
+  },
+  "service_account_key_path": {
+    "type": "string",
+    "description": "服务账号 JSON 路径（可选）",
+    "default": "",
+    "hint": "留空则使用环境变量 GOOGLE_APPLICATION_CREDENTIALS。"
+  },
+  "execution_mode": {
+    "type": "string",
+    "description": "执行通道",
+    "default": "ssh",
+    "options": [
+      "ssh",
+      "daemon",
+      "cli"
+    ],
+    "labels": [
+      "SSH（官方 colab ssh + asyncssh）",
+      "Daemon（HTTP RPC）",
+      "CLI（colab exec 包装）"
+    ],
+    "hint": "推荐 ssh：使用官方 colab ssh --proxy-mode，不暴露公网。"
+  },
+  "service_host": {
+    "type": "string",
+    "description": "Daemon 监听/访问地址",
+    "default": "127.0.0.1"
+  },
+  "service_port": {
+    "type": "int",
+    "description": "Daemon 端口",
+    "default": 18765,
+    "slider": {
+      "min": 1024,
+      "max": 65535,
+      "step": 1
+    }
+  },
+  "service_api_key": {
+    "type": "string",
+    "description": "Daemon API Key",
+    "default": "",
+    "secret": true
+  },
+  "tunnel_mode": {
+    "type": "string",
+    "description": "可选私网/隧道模式",
+    "default": "none",
+    "options": [
+      "none",
+      "tailscale",
+      "cloudflared"
+    ],
+    "labels": [
+      "不启用",
+      "Tailscale 私网",
+      "cloudflared（公网，显式开启）"
+    ],
+    "hint": "默认关闭；cloudflared 属于公网隧道，必须设置 API Key 并自行承担风险。"
+  },
+  "tailscale_auth_key_env": {
+    "type": "string",
+    "description": "Tailscale Auth Key 环境变量名",
+    "default": "TAILSCALE_AUTH_KEY"
+  },
+  "init_script_path": {
+    "type": "string",
+    "description": "Colab 初始化脚本路径（可选）",
+    "default": "",
+    "hint": "留空使用插件自带的 init_colab_worker.py。"
+  },
+  "keepalive_interval_seconds": {
+    "type": "int",
+    "description": "心跳间隔秒数",
+    "default": 90,
+    "slider": {
+      "min": 30,
+      "max": 300,
+      "step": 10
+    }
+  },
+  "heartbeat_retries": {
+    "type": "int",
+    "description": "心跳连续失败重试次数",
+    "default": 3,
+    "slider": {
+      "min": 1,
+      "max": 10,
+      "step": 1
+    }
+  },
+  "idle_timeout_minutes": {
+    "type": "int",
+    "description": "空闲回收分钟数",
+    "default": 30,
+    "slider": {
+      "min": 1,
+      "max": 720,
+      "step": 1
+    }
+  },
+  "max_session_minutes": {
+    "type": "int",
+    "description": "最大会话时长分钟数",
+    "default": 300,
+    "slider": {
+      "min": 5,
+      "max": 1440,
+      "step": 5
+    }
+  },
+  "max_session_grace_seconds": {
+    "type": "int",
+    "description": "最大时长回收前等待任务结束的宽限秒数",
+    "default": 60,
+    "slider": {
+      "min": 0,
+      "max": 600,
+      "step": 10
+    }
+  },
+  "startup_timeout_seconds": {
+    "type": "int",
+    "description": "Colab 启动超时秒数",
+    "default": 180,
+    "slider": {
+      "min": 30,
+      "max": 900,
+      "step": 10
+    }
+  },
+  "command_default_timeout_seconds": {
+    "type": "int",
+    "description": "前台命令默认超时秒数",
+    "default": 60,
+    "slider": {
+      "min": 1,
+      "max": 600,
+      "step": 1
+    }
+  },
+  "command_max_timeout_seconds": {
+    "type": "int",
+    "description": "前台命令最大超时秒数",
+    "default": 600,
+    "slider": {
+      "min": 1,
+      "max": 3600,
+      "step": 10
+    }
+  },
+  "max_output_chars": {
+    "type": "int",
+    "description": "默认输出最大字符数",
+    "default": 20000,
+    "slider": {
+      "min": 1000,
+      "max": 200000,
+      "step": 1000
+    }
+  },
+  "max_upload_mb": {
+    "type": "int",
+    "description": "上传文件最大 MB",
+    "default": 100,
+    "slider": {
+      "min": 1,
+      "max": 2048,
+      "step": 1
+    }
+  },
+  "max_download_mb": {
+    "type": "int",
+    "description": "下载文件最大 MB",
+    "default": 100,
+    "slider": {
+      "min": 1,
+      "max": 2048,
+      "step": 1
+    }
+  },
+  "max_concurrent_commands": {
+    "type": "int",
+    "description": "最大并发命令数",
+    "default": 2,
+    "slider": {
+      "min": 1,
+      "max": 16,
+      "step": 1
+    }
+  },
+  "security_mode": {
+    "type": "string",
+    "description": "安全模式",
+    "default": "confirm",
+    "options": [
+      "safe",
+      "confirm",
+      "unsafe"
+    ],
+    "labels": [
+      "safe（仅白名单）",
+      "confirm（危险命令需管理员审批）",
+      "unsafe（允许任意命令，审计告警）"
+    ],
+    "hint": "默认 confirm；unsafe 必须显式开启并持续审计。"
+  },
+  "dangerous_command_patterns": {
+    "type": "list",
+    "description": "危险命令正则规则",
+    "default": [
+      "(^|[\\s;&|])rm\\s+-rf?\\s+(/|/\\*|~|\\$HOME)([\\s;&|]|$)",
+      "(^|[\\s;&|])(sudo|su|doas)([\\s;&|]|$)",
+      "(^|[\\s;&|])(shutdown|reboot|halt|poweroff)([\\s;&|]|$)",
+      "(^|[\\s;&|])(mkfs|fdisk|parted)([\\s.]|$)",
+      "(^|[\\s;&|])dd\\s+",
+      "(^|[\\s;&|])(chmod|chown)\\s+-R\\s+[^\\n]*\\s/(\\s|$)",
+      "(^|[\\s;&|])(curl|wget)[^\\n]*\\|\\s*(ba)?sh",
+      "/etc/(passwd|shadow|sudoers)",
+      "(\\.ssh|id_rsa|id_ed25519|\\.env|credentials|service[-_]?account)",
+      "(^|[\\s;&|])(base64|nc|ncat|socat)\\b[^\\n]*(\\||>|<)",
+      ">\\s*/dev/sd[a-z]"
+    ]
+  },
+  "allowed_commands": {
+    "type": "list",
+    "description": "safe 模式允许的命令白名单",
+    "default": [
+      "ls",
+      "pwd",
+      "echo",
+      "cat",
+      "head",
+      "tail",
+      "grep",
+      "find",
+      "wc",
+      "whoami",
+      "id",
+      "uname",
+      "df",
+      "du",
+      "free",
+      "ps",
+      "date",
+      "env",
+      "python",
+      "python3",
+      "pip",
+      "pip3",
+      "nvidia-smi",
+      "nvidia-smi.exe",
+      "mkdir",
+      "touch",
+      "cp",
+      "mv",
+      "git",
+      "sed",
+      "awk",
+      "sort",
+      "uniq",
+      "realpath",
+      "readlink",
+      "stat",
+      "sha256sum",
+      "md5sum",
+      "tar",
+      "zip",
+      "unzip"
+    ]
+  },
+  "admin_notify_target": {
+    "type": "list",
+    "description": "管理员通知会话（UMO）",
+    "default": [],
+    "_special": "umo",
+    "hint": "用于发送启动失败、重建、配额限制、危险命令审批等通知。"
+  },
+  "approval_timeout_seconds": {
+    "type": "int",
+    "description": "危险命令审批超时秒数",
+    "default": 300,
+    "slider": {
+      "min": 30,
+      "max": 3600,
+      "step": 10
+    }
+  },
+  "allow_admin_self_confirm": {
+    "type": "bool",
+    "description": "管理员发起危险命令时自动通过",
+    "default": false
+  },
+  "force_reclaim_with_tasks": {
+    "type": "bool",
+    "description": "即使存在后台任务也允许空闲回收",
+    "default": false,
+    "hint": "开启后强制回收前会通知管理员并保存任务日志。"
+  },
+  "upload_allowed_dirs": {
+    "type": "list",
+    "description": "允许上传的本地目录",
+    "default": [],
+    "hint": "留空则只允许插件数据目录下的 uploads/。"
+  },
+  "remote_allowed_roots": {
+    "type": "list",
+    "description": "允许访问的 Colab 远程根目录",
+    "default": [
+      "/content"
+    ]
+  },
+  "audit_log_path": {
+    "type": "string",
+    "description": "审计日志路径",
+    "default": "",
+    "hint": "留空使用 data/plugin_data/astrbot_plugin_colab_worker/audit.jsonl。"
+  },
+  "log_level": {
+    "type": "string",
+    "description": "插件日志级别",
+    "default": "INFO",
+    "options": [
+      "DEBUG",
+      "INFO",
+      "WARNING",
+      "ERROR"
+    ]
+  },
+  "ssh_key_path": {
+    "type": "string",
+    "description": "插件 SSH 私钥路径（可选）",
+    "default": "",
+    "hint": "留空使用 data/plugin_data/astrbot_plugin_colab_worker/keys/id_ed25519。"
+  },
+  "colab_config_path": {
+    "type": "string",
+    "description": "Colab CLI 会话状态文件路径（可选）",
+    "default": "",
+    "hint": "留空使用 data/plugin_data/astrbot_plugin_colab_worker/cli/sessions.json。"
+  }
+}
