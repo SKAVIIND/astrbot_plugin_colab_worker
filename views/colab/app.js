@@ -30,6 +30,34 @@ function setText(id, value) {
   if (el) el.textContent = value === null || value === undefined || value === "" ? "-" : String(value);
 }
 
+function setAuthMessage(message, kind) {
+  const el = $("auth-message");
+  if (!el) return;
+  if (!message) {
+    el.textContent = "";
+    el.className = "auth-msg hidden";
+    return;
+  }
+  el.textContent = String(message);
+  el.className = "auth-msg" + (kind ? " " + kind : "");
+  try {
+    const card = $("auth-card");
+    if (card && typeof card.scrollIntoView === "function") {
+      card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  } catch (err) {
+    // ignore scroll errors
+  }
+}
+
+function authError(prefix, err) {
+  const raw = err && err.message ? err.message : String(err || "未知错误");
+  setAuthMessage(prefix + "：" + raw, "bad");
+  const wrapped = err instanceof Error ? err : new Error(raw);
+  wrapped._authHandled = true;
+  return wrapped;
+}
+
 function pill(el, text, cls) {
   if (!el) return;
   el.textContent = text;
@@ -332,9 +360,6 @@ function renderAuth(data) {
     note = "当前 auth_mode=oauth2；点击按钮生成 Google 授权链接，授权后把 Google 显示的授权码粘贴回页面提交。";
   }
   setText("auth-note", note);
-  if (!data.oauth_available) {
-    setText("auth-message", "");
-  }
 }
 
 async function refreshAuth() {
@@ -369,23 +394,23 @@ async function copyAuthUrl() {
   if (!oauthAuthUrl) return;
   try {
     await navigator.clipboard.writeText(oauthAuthUrl);
-    setText("auth-message", "授权链接已复制到剪贴板。");
+    setAuthMessage("授权链接已复制到剪贴板。", "ok");
   } catch (err) {
     const text = $("auth-url-text");
     text.focus();
     text.select();
     try {
       document.execCommand("copy");
-      setText("auth-message", "授权链接已复制到剪贴板。");
+      setAuthMessage("授权链接已复制到剪贴板。", "ok");
     } catch (e2) {
-      setText("auth-message", "请手动复制上面的授权链接。");
+      setAuthMessage("请手动复制上面的授权链接。", "warn");
     }
   }
 }
 
 async function startOAuth() {
   await runAction(async () => {
-    setText("auth-message", "正在生成 Google 授权链接...");
+    setAuthMessage("正在生成 Google 授权链接...", "warn");
     let popup = null;
     try {
       // Open synchronously during the click gesture, then navigate after API returns.
@@ -393,12 +418,14 @@ async function startOAuth() {
     } catch (err) {
       popup = null;
     }
-    const data = await apiPost("auth/start", {});
+    let data;
+    try {
+      data = await apiPost("auth/start", {});
+    } catch (err) {
+      if (popup && !popup.closed) popup.close();
+      throw authError("生成授权链接失败", err);
+    }
     showAuthUrl(data.auth_url, data.flow_id);
-    setText(
-      "auth-message",
-      "已生成授权链接。正在尝试打开新标签页；如果被拦截，请复制下方链接到浏览器打开。",
-    );
     let opened = false;
     if (popup && !popup.closed) {
       try {
@@ -409,10 +436,12 @@ async function startOAuth() {
         opened = false;
       }
     }
-    if (!opened) {
-      setText(
-        "auth-message",
-        "浏览器/AstrBot 页面沙箱拦截了新标签页。请复制下方授权链接，在浏览器打开并完成 Google 授权，然后回来粘贴授权码。",
+    if (opened) {
+      setAuthMessage("授权链接已生成并打开新标签页。完成 Google 授权后，把授权码粘贴到下方并提交。", "ok");
+    } else {
+      setAuthMessage(
+        "授权链接已生成，但新标签页被拦截。请复制下方授权链接到浏览器打开，授权后把授权码粘贴到下方提交。",
+        "warn",
       );
     }
   });
@@ -421,21 +450,25 @@ async function startOAuth() {
 async function submitOAuthCode() {
   const code = String($("auth-code-input").value || "").trim();
   if (!oauthFlowId) {
-    setBanner("请先点击“跳转 Google 授权登录”生成授权链接。", true);
+    setAuthMessage("请先点击“跳转 Google 授权登录”生成授权链接。", "warn");
     return;
   }
   if (!code) {
-    setBanner("请粘贴 Google 返回的授权码。", true);
+    setAuthMessage("请粘贴 Google 返回的授权码。", "warn");
     return;
   }
   await runAction(async () => {
-    setText("auth-message", "正在兑换授权码...");
-    const data = await apiPost("auth/callback", { flow_id: oauthFlowId, code });
+    setAuthMessage("正在兑换授权码（通过插件代理访问 Google）...", "warn");
+    let data;
+    try {
+      data = await apiPost("auth/callback", { flow_id: oauthFlowId, code });
+    } catch (err) {
+      throw authError("授权码提交失败", err);
+    }
     $("auth-code-input").value = "";
     let msg = data.message || "Google 授权成功。";
     if (data.note) msg += " " + data.note;
-    setText("auth-message", msg);
-    setBanner(msg, false);
+    setAuthMessage("提交成功：" + msg, "ok");
     showAuthUrl("", "");
     await refreshAuth();
   });
@@ -444,8 +477,13 @@ async function submitOAuthCode() {
 async function logoutOAuth() {
   if (!window.confirm("确认清除插件保存的 Google OAuth 登录凭据？")) return;
   await runAction(async () => {
-    const data = await apiPost("auth/logout", {});
-    setText("auth-message", data.message || "已清除 OAuth 登录。");
+    let data;
+    try {
+      data = await apiPost("auth/logout", {});
+    } catch (err) {
+      throw authError("清除 OAuth 登录失败", err);
+    }
+    setAuthMessage(data.message || "已清除 OAuth 登录。", "ok");
     showAuthUrl("", "");
     await refreshAuth();
   });
@@ -457,7 +495,9 @@ async function runAction(fn) {
   try {
     await fn();
   } catch (err) {
-    setBanner("操作失败: " + (err.message || err), true);
+    if (!(err && err._authHandled)) {
+      setBanner("操作失败: " + (err.message || err), true);
+    }
   } finally {
     busy = false;
     await refreshAll();

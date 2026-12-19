@@ -225,6 +225,31 @@ td.cmd { max-width: 380px; word-break: break-word; font-family: ui-monospace, SF
   word-break: break-all;
 }
 
+.auth-msg {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.auth-msg.ok {
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+}
+.auth-msg.bad {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.auth-msg.warn {
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+}
+
 .input.full { width: 100%; }
 .input.grow { flex: 1 1 320px; }
 
