@@ -117,6 +117,37 @@
         <div id="auth-message" class="auth-msg hidden" role="status" aria-live="polite"></div>
       </section>
 
+      <section class="card" id="drive-card">
+        <div class="card-head">
+          <div>
+            <h2>Google Drive 挂载</h2>
+            <p class="muted">使用官方 colab drivemount；Colab 会话重建后自动尝试重新挂载</p>
+          </div>
+          <span id="drive-pill" class="pill neutral">未挂载</span>
+        </div>
+        <div class="kv-grid">
+          <div><span>挂载状态</span><strong id="drive-mount-state">-</strong></div>
+          <div><span>挂载路径</span><strong id="drive-path">-</strong></div>
+          <div><span>当前流程</span><strong id="drive-flow-state">-</strong></div>
+          <div><span>最近错误</span><strong id="drive-last-error">-</strong></div>
+        </div>
+        <div class="row wrap">
+          <input id="drive-path-input" class="input grow" value="/content/drive" placeholder="挂载路径，例如 /content/drive" />
+          <button id="drive-mount-btn" class="btn primary">挂载 Google Drive</button>
+          <button id="drive-confirm-btn" class="btn">已完成授权，继续挂载</button>
+          <button id="drive-cancel-btn" class="btn danger">取消挂载流程</button>
+        </div>
+        <div id="drive-url-box" class="auth-box hidden">
+          <div class="muted">Google Drive 授权链接：完成授权后回到这里点击“已完成授权，继续挂载”。</div>
+          <div class="row wrap" style="margin-top: 8px">
+            <a id="drive-link" class="auth-link" target="_blank" rel="noopener noreferrer">在新标签页打开 Drive 授权页</a>
+            <button id="drive-copy-btn" class="btn">复制授权链接</button>
+          </div>
+          <textarea id="drive-url-text" readonly rows="3" class="input full" style="margin-top: 8px"></textarea>
+        </div>
+        <div id="drive-message" class="auth-msg hidden" role="status" aria-live="polite"></div>
+      </section>
+
       <section class="card">
         <div class="card-head">
           <div>

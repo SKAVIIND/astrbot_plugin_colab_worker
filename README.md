@@ -72,6 +72,8 @@ GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json
 | `colab_cli_path` | `colab` | 可写命令名或绝对路径 |
 | `session_name` | `astrbot-worker` | Colab CLI 本地会话名 |
 | `gpu_type` | `""` | `""`/`T4`/`L4`/`G4`/`H100`/`A100` |
+| `auto_mount_drive` | `true` | 会话启动/重建后自动尝试挂载 Google Drive |
+| `drive_mount_path` | `/content/drive` | Drive 挂载路径 |
 | `auth_mode` | `adc` | `adc`/`service_account`/`oauth2` |
 | `execution_mode` | `ssh` | `ssh`/`daemon`/`cli` |
 | `service_host` | `127.0.0.1` | daemon 地址；Tailscale 时填私网地址 |
@@ -180,6 +182,19 @@ colab_status -> colab_start -> colab_exec -> ...
 - 审批/拒绝危险命令
 - 查看最近审计
 - 配置摘要（不显示密钥明文）
+
+### Google Drive 挂载
+
+页面新增“Google Drive 挂载”卡片：
+
+- 显示当前是否已挂载、挂载路径、流程状态、最近错误
+- 点击“挂载 Google Drive”执行官方 `colab drivemount` 流程
+- 需要 Drive 授权时页面显示授权链接、复制链接按钮
+- 浏览器完成授权后点击“已完成授权，继续挂载”，插件向 CLI 发送回车继续，完成后显示挂载结果
+- 可取消当前挂载流程
+- 配置 `auto_mount_drive=true` 时，Colab 启动/重建成功后会在后台自动尝试重新挂载；若需要授权，会保留授权链接并通知管理员
+- 默认挂载路径 `/content/drive`，可通过 `drive_mount_path` 修改
+- 注意：Colab 运行时回收后挂载会消失，插件会在新会话启动时尝试自动重新挂载；Google 授权本身保存在 OAuth 凭据中
 
 ### Google Colab 登录授权
 

@@ -27,6 +27,7 @@ def make_manager(tmp_path):
             "max_session_minutes": 300,
             "max_session_grace_seconds": 0,
             "auto_install_colab": False,
+            "auto_mount_drive": False,
             "colab_cli_path": "colab",
             "admin_notify_target": ["test:FriendMessage:admin"],
         }

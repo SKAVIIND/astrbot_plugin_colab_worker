@@ -66,6 +66,17 @@
       "A100"
     ]
   },
+  "auto_mount_drive": {
+    "type": "bool",
+    "description": "启动/重建 Colab 后自动尝试挂载 Google Drive",
+    "default": true,
+    "hint": "启动成功后后台执行 colab drivemount；需要授权时会保留授权链接并在页面/管理员通知中提示。"
+  },
+  "drive_mount_path": {
+    "type": "string",
+    "description": "Google Drive 挂载路径",
+    "default": "/content/drive"
+  },
   "auth_mode": {
     "type": "string",
     "description": "认证方式",

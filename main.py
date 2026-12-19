@@ -95,6 +95,10 @@ class ColabWorkerPlugin(Star):
         reg("auth/start", self.api_auth_start, ["POST"], "Start Google Colab OAuth flow")
         reg("auth/callback", self.api_auth_callback, ["POST"], "Submit Google OAuth code")
         reg("auth/logout", self.api_auth_logout, ["POST"], "Clear plugin OAuth credentials")
+        reg("drive/status", self.api_drive_status, ["GET"], "Google Drive mount status")
+        reg("drive/mount", self.api_drive_mount, ["POST"], "Start Google Drive mount/auth flow")
+        reg("drive/confirm", self.api_drive_confirm, ["POST"], "Confirm Drive auth and continue mount")
+        reg("drive/cancel", self.api_drive_cancel, ["POST"], "Cancel Drive mount flow")
 
     async def initialize(self):
         logger.info(
@@ -383,3 +387,28 @@ class ColabWorkerPlugin(Star):
         from astrbot.api.web import json_response
 
         return json_response(await self.oauth.logout())
+
+    async def api_drive_status(self):
+        from astrbot.api.web import json_response
+
+        return json_response(self.manager.drive.status())
+
+    async def api_drive_mount(self):
+        from astrbot.api.web import json_response, request
+
+        payload = await request.json(default={})
+        data = await self._safe(self.manager.drive_mount(payload.get("path")))
+        return json_response(data)
+
+    async def api_drive_confirm(self):
+        from astrbot.api.web import json_response, request
+
+        payload = await request.json(default={})
+        data = await self._safe(self.manager.drive_confirm(payload.get("job_id")))
+        return json_response(data)
+
+    async def api_drive_cancel(self):
+        from astrbot.api.web import json_response
+
+        data = await self._safe(self.manager.drive_cancel())
+        return json_response(data)

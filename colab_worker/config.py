@@ -38,6 +38,8 @@ DEFAULTS: dict[str, Any] = {
     "proxy_no_proxy": "127.0.0.1,localhost,host.docker.internal",
     "colab_cli_path": "colab",
     "session_name": "astrbot-worker",
+    "auto_mount_drive": True,
+    "drive_mount_path": "/content/drive",
     "gpu_type": "",
     "auth_mode": "adc",
     "service_account_key_path": "",
@@ -280,6 +282,8 @@ class Config:
                 or os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
             ),
             "execution_mode": self.execution_mode,
+            "auto_mount_drive": self.get_bool("auto_mount_drive", True),
+            "drive_mount_path": self.get_str("drive_mount_path", "/content/drive"),
             "service_host": self.get_str("service_host", "127.0.0.1"),
             "service_port": self.get_int("service_port", 18765),
             "service_api_key_configured": bool(self.get_str("service_api_key")),

@@ -8,6 +8,8 @@ let lastLogTask = null;
 let oauthFlowId = "";
 let oauthAuthUrl = "";
 let authInfo = {};
+let driveAuthUrl = "";
+let driveInfo = {};
 
 function fmtTime(ts) {
   if (!ts) return "-";
@@ -53,6 +55,34 @@ function setAuthMessage(message, kind) {
 function authError(prefix, err) {
   const raw = err && err.message ? err.message : String(err || "未知错误");
   setAuthMessage(prefix + "：" + raw, "bad");
+  const wrapped = err instanceof Error ? err : new Error(raw);
+  wrapped._authHandled = true;
+  return wrapped;
+}
+
+function setDriveMessage(message, kind) {
+  const el = $("drive-message");
+  if (!el) return;
+  if (!message) {
+    el.textContent = "";
+    el.className = "auth-msg hidden";
+    return;
+  }
+  el.textContent = String(message);
+  el.className = "auth-msg" + (kind ? " " + kind : "");
+  try {
+    const card = $("drive-card");
+    if (card && typeof card.scrollIntoView === "function") {
+      card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  } catch (err) {
+    // ignore
+  }
+}
+
+function driveError(prefix, err) {
+  const raw = err && err.message ? err.message : String(err || "未知错误");
+  setDriveMessage(prefix + "：" + raw, "bad");
   const wrapped = err instanceof Error ? err : new Error(raw);
   wrapped._authHandled = true;
   return wrapped;
@@ -161,6 +191,8 @@ function renderStatus(data) {
       ["输出上限", config.max_output_chars],
       ["自动安装 CLI", config.auto_install_colab ? "开" : "关"],
       ["CLI 代理", config.proxy_enabled ? (config.proxy_configured ? "开（已配置）" : "开（未填写地址）") : "关"],
+      ["自动挂载 Drive", config.auto_mount_drive ? "开" : "关"],
+      ["Drive 路径", config.drive_mount_path || "/content/drive"],
       ["数据目录", config.data_dir],
     ];
     for (const [k, v] of rows) {
@@ -314,6 +346,9 @@ async function refreshStatus() {
   try {
     const data = await apiGet("status");
     renderStatus(data);
+    if (data && data.drive) {
+      renderDrive(data.drive);
+    }
   } catch (err) {
     setBanner("加载状态失败: " + (err.message || err), true);
   }
@@ -371,8 +406,61 @@ async function refreshAuth() {
   }
 }
 
+function showDriveUrl(authUrl) {
+  driveAuthUrl = authUrl || "";
+  const box = $("drive-url-box");
+  const link = $("drive-link");
+  const text = $("drive-url-text");
+  if (!driveAuthUrl) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+  link.href = driveAuthUrl;
+  text.value = driveAuthUrl;
+}
+
+function renderDrive(data) {
+  driveInfo = data || {};
+  const state = data.state || "idle";
+  const map = {
+    idle: ["未挂载", "neutral"],
+    mounting: ["挂载中", "warn"],
+    waiting_auth: ["等待授权", "warn"],
+    mounted: ["已挂载", "ok"],
+    failed: ["挂载失败", "bad"],
+    cancelled: ["已取消", "neutral"],
+  };
+  const [label, cls] = map[state] || [state, "neutral"];
+  pill($("drive-pill"), label, cls);
+  setText("drive-mount-state", data.mounted ? "已挂载" : "未挂载");
+  setText("drive-path", data.mount_path || "/content/drive");
+  setText("drive-flow-state", state);
+  setText("drive-last-error", data.last_error || "-");
+  showDriveUrl(data.auth_url || "");
+  const input = $("drive-path-input");
+  if (input && data.mount_path && !input.dataset.touched) {
+    input.value = data.mount_path;
+  }
+  if (state === "waiting_auth" && data.auth_url) {
+    setDriveMessage(
+      "Google Drive 需要授权：请打开下方授权链接，完成授权后点击“已完成授权，继续挂载”。",
+      "warn",
+    );
+  }
+}
+
+async function refreshDrive() {
+  try {
+    const data = await apiGet("drive/status");
+    renderDrive(data);
+  } catch (err) {
+    setBanner("加载 Drive 状态失败: " + (err.message || err), true);
+  }
+}
+
 async function refreshAll() {
-  await Promise.allSettled([refreshStatus(), refreshTasks(), refreshAudit(), refreshAuth()]);
+  await Promise.allSettled([refreshStatus(), refreshTasks(), refreshAudit(), refreshAuth(), refreshDrive()]);
 }
 
 function showAuthUrl(authUrl, flowId) {
@@ -474,6 +562,91 @@ async function submitOAuthCode() {
   });
 }
 
+async function mountDrive() {
+  const path = String($("drive-path-input").value || "/content/drive").trim() || "/content/drive";
+  await runAction(async () => {
+    setDriveMessage("正在启动 Google Drive 挂载流程...", "warn");
+    let data;
+    try {
+      data = await apiPost("drive/mount", { path });
+    } catch (err) {
+      throw driveError("启动 Drive 挂载失败", err);
+    }
+    renderDrive(data);
+    if (data.ok === false) {
+      throw driveError("启动 Drive 挂载失败", new Error(data.error || data.message || "未知错误"));
+    }
+    if (data.state === "mounted") {
+      setDriveMessage("Google Drive 挂载成功：" + (data.mount_path || path), "ok");
+    } else if (data.state === "waiting_auth") {
+      const popup = null;
+      setDriveMessage(
+        "需要 Google Drive 授权：请复制下方授权链接到浏览器打开，授权完成后点击“已完成授权，继续挂载”。",
+        "warn",
+      );
+    } else if (data.state === "failed") {
+      setDriveMessage("Drive 挂载失败：" + (data.last_error || "未知错误"), "bad");
+    } else {
+      setDriveMessage("Drive 挂载流程进行中，请稍候刷新状态。", "warn");
+    }
+  });
+}
+
+async function confirmDrive() {
+  const jobId = (driveInfo && driveInfo.job_id) || "";
+  await runAction(async () => {
+    setDriveMessage("正在确认并继续挂载 Google Drive...", "warn");
+    let data;
+    try {
+      data = await apiPost("drive/confirm", { job_id: jobId });
+    } catch (err) {
+      throw driveError("确认 Drive 授权失败", err);
+    }
+    renderDrive(data);
+    if (data.ok === false) {
+      throw driveError("确认 Drive 授权失败", new Error(data.error || data.message || "未知错误"));
+    }
+    if (data.state === "mounted") {
+      setDriveMessage("Google Drive 挂载成功：" + (data.mount_path || "/content/drive"), "ok");
+    } else if (data.state === "failed") {
+      setDriveMessage("Drive 挂载失败：" + (data.last_error || "未知错误"), "bad");
+    } else {
+      setDriveMessage("已发送确认，当前状态：" + (data.state || "未知"), "warn");
+    }
+  });
+}
+
+async function cancelDrive() {
+  await runAction(async () => {
+    let data;
+    try {
+      data = await apiPost("drive/cancel", {});
+    } catch (err) {
+      throw driveError("取消 Drive 挂载失败", err);
+    }
+    renderDrive(data);
+    setDriveMessage("已取消 Drive 挂载流程。", "ok");
+  });
+}
+
+async function copyDriveUrl() {
+  if (!driveAuthUrl) return;
+  try {
+    await navigator.clipboard.writeText(driveAuthUrl);
+    setDriveMessage("Drive 授权链接已复制到剪贴板。", "ok");
+  } catch (err) {
+    const text = $("drive-url-text");
+    text.focus();
+    text.select();
+    try {
+      document.execCommand("copy");
+      setDriveMessage("Drive 授权链接已复制到剪贴板。", "ok");
+    } catch (e2) {
+      setDriveMessage("请手动复制上面的 Drive 授权链接。", "warn");
+    }
+  }
+}
+
 async function logoutOAuth() {
   if (!window.confirm("确认清除插件保存的 Google OAuth 登录凭据？")) return;
   await runAction(async () => {
@@ -566,6 +739,13 @@ function bindEvents() {
   $("oauth-submit-code-btn").addEventListener("click", () => submitOAuthCode());
   $("oauth-copy-btn").addEventListener("click", () => copyAuthUrl());
   $("oauth-logout-btn").addEventListener("click", () => logoutOAuth());
+  $("drive-mount-btn").addEventListener("click", () => mountDrive());
+  $("drive-confirm-btn").addEventListener("click", () => confirmDrive());
+  $("drive-cancel-btn").addEventListener("click", () => cancelDrive());
+  $("drive-copy-btn").addEventListener("click", () => copyDriveUrl());
+  $("drive-path-input").addEventListener("input", (e) => {
+    e.target.dataset.touched = "1";
+  });
 }
 
 function applyI18n() {

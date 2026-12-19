@@ -11,6 +11,7 @@ from typing import Any, Optional
 from .approvals import ApprovalManager, ApprovalRequest
 from .audit import AuditLogger
 from .config import Config
+from .drive import DriveMountManager
 from .executor import Executor
 from .files import FileManager
 from .installer import ColabCliInstaller
@@ -55,6 +56,7 @@ class ColabManager:
         self._max_exceeded_at: Optional[float] = None
         self._shells: set[str] = set()
         self._pending_specs: dict[str, dict[str, Any]] = {}
+        self._drive_task: Optional[asyncio.Task] = None
 
         self.installer = ColabCliInstaller(config, logger)
         if executor is None:
@@ -69,6 +71,14 @@ class ColabManager:
         self.notifier = Notifier(config, context=context, logger=logger)
         self.tasks = TaskManager(config.data_dir)
         self.files = FileManager(config, self.security, self.executor, self.audit)
+        self.drive = DriveMountManager(
+            config,
+            self.installer,
+            lambda: self.executor,
+            notifier=self.notifier,
+            audit=self.audit,
+            logger=self.logger,
+        )
 
     def _build_executor(self) -> Executor:
         mode = self.config.execution_mode
@@ -147,6 +157,7 @@ class ColabManager:
             "last_error": self.last_error,
             "colab_cli": self.installer.public_status(),
             "pending_approvals": len(self.approvals.list_pending()),
+            "drive": self.drive.status(),
             "security_mode": self.config.security_mode,
             "max_session_seconds": self._max_session_seconds(),
             "idle_timeout_seconds": self._idle_limit_seconds(),
@@ -195,8 +206,12 @@ class ColabManager:
             self.heartbeat_failures = 0
             self._max_warned = False
             self._max_exceeded_at = None
+            await self.drive.on_session_started()
             self._set_state(State.READY)
             self._ready_event.set()
+            if self.config.get_bool("auto_mount_drive", True):
+                if self._drive_task is None or self._drive_task.done():
+                    self._drive_task = asyncio.create_task(self._auto_mount_drive())
             await self.audit.log(
                 "session_start",
                 session=self.config.get_str("session_name", "astrbot-worker"),
@@ -260,6 +275,16 @@ class ColabManager:
                 )
             self._ready_event.clear()
             self._set_state(State.STOPPING)
+            if self._drive_task is not None and not self._drive_task.done():
+                self._drive_task.cancel()
+                try:
+                    await self._drive_task
+                except (asyncio.CancelledError, Exception):
+                    pass
+            try:
+                await self.drive.on_session_stopped()
+            except Exception:
+                self._log("debug", "[colab-worker] drive cleanup error", exc_info=True)
             try:
                 await self.executor.stop_session()
             except Exception as exc:
@@ -900,6 +925,56 @@ class ColabManager:
         return result
 
     # ------------------------------------------------------------------
+    # Google Drive mount
+    # ------------------------------------------------------------------
+    async def _notify_drive_status(self, status: dict[str, Any], *, auto: bool = False) -> None:
+        state = status.get("state")
+        path = status.get("mount_path") or self.config.get_str("drive_mount_path", "/content/drive")
+        if state == "waiting_auth":
+            url = status.get("auth_url") or ""
+            await self.notifier.send_admin(
+                f"Google Drive 需要授权挂载到 {path}。\n"
+                f"授权链接: {url}\n"
+                "完成浏览器授权后，在插件页面 Drive 卡片点击“已完成授权，继续挂载”。"
+            )
+        elif state == "mounted":
+            await self.notifier.send_admin(f"Google Drive 已挂载到 {path}")
+        elif state == "failed":
+            err = status.get("last_error") or "未知错误"
+            await self.notifier.send_admin(f"Google Drive 挂载失败: {err}")
+
+    async def _auto_mount_drive(self) -> None:
+        try:
+            path = self.config.get_str("drive_mount_path", "/content/drive") or "/content/drive"
+            status = await self.drive.start(path, auto=True)
+            await self._notify_drive_status(status, auto=True)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            msg = redact_text(str(exc))
+            await self.audit.log("drive_auto_mount_failed", error=msg)
+            await self.notifier.send_admin(f"Google Drive 自动挂载失败: {msg}")
+
+    async def drive_mount(self, path: Optional[str] = None) -> dict[str, Any]:
+        await self.ensure_ready()
+        self._update_activity()
+        result = await self.drive.start(path, auto=False)
+        await self._notify_drive_status(result)
+        return result
+
+    async def drive_confirm(self, job_id: Optional[str] = None) -> dict[str, Any]:
+        self._update_activity()
+        result = await self.drive.confirm(job_id)
+        if result.get("state") == "mounted":
+            await self._notify_drive_status(result)
+        elif result.get("state") == "failed":
+            await self._notify_drive_status(result)
+        return result
+
+    async def drive_cancel(self) -> dict[str, Any]:
+        return await self.drive.cancel()
+
+    # ------------------------------------------------------------------
     # Housekeeping
     # ------------------------------------------------------------------
     def start_background_loops(self) -> None:
@@ -1080,6 +1155,16 @@ class ColabManager:
 
     async def close(self) -> None:
         await self.stop_background_loops()
+        if self._drive_task is not None and not self._drive_task.done():
+            self._drive_task.cancel()
+            try:
+                await self._drive_task
+            except (asyncio.CancelledError, Exception):
+                pass
+        try:
+            await self.drive.close()
+        except Exception:
+            pass
         try:
             await self.executor.close()
         except Exception:
